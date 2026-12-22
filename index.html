@@ -1,0 +1,129 @@
+<!doctype html>
+<html lang="ar" dir="rtl"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#1f55c4">
+<title>مدربي في الجيم</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon-192.png">
+<style>
+/* layout: day tabs as weight plates, one exercise block per row, sticky rest timer */
+:root{--bg:#eef0f3;--card:#fff;--fg:#171b22;--mute:#5d6674;--line:#d5dae1;--accent:#1f55c4;--on:#fff;--good:#147a4b}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#111419;--card:#1a1f27;--fg:#eef1f5;--mute:#9aa4b2;--line:#2e3541;--accent:#7ea6ff;--on:#0d1220;--good:#5fd39c;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#111419;--card:#1a1f27;--fg:#eef1f5;--mute:#9aa4b2;--line:#2e3541;--accent:#7ea6ff;--on:#0d1220;--good:#5fd39c;color-scheme:dark}
+body{background:var(--bg);color:var(--fg);font:15px/1.6 "IBM Plex Sans Arabic",Tahoma,sans-serif;direction:rtl}
+*{box-sizing:border-box}
+main{max-width:640px;margin:auto;padding-block:20px 110px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+h1,h2,h3{font-family:Cairo,Tahoma,sans-serif;margin:0;line-height:1.4}
+h1{font-size:26px}h2{font-size:19px;margin-block:18px 4px}h3{font-size:16px}
+p{margin:4px 0}.mute{color:var(--mute);font-size:13px}
+button,input{font:inherit;color:inherit}
+button{background:var(--card);border:1px solid var(--line);border-radius:8px;padding:6px 12px;cursor:pointer}
+button[aria-pressed="true"]{background:var(--accent);border-color:var(--accent);color:var(--on)}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+nav{display:flex;gap:8px;margin-top:12px;flex-wrap:wrap}
+#days button{flex:1;min-width:56px}
+.ex{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:12px;margin-top:10px}
+.head{display:flex;justify-content:space-between;gap:8px;align-items:start}
+.head>div{min-width:0}
+.set{display:grid;grid-template-columns:56px 1fr 1fr;gap:8px;margin-top:6px;align-items:center}
+input{width:100%;min-width:0;background:var(--bg);border:1px solid var(--line);border-radius:6px;padding:6px;text-align:center}
+.tip{color:var(--good);font-size:13px;font-weight:600}
+#timer{position:fixed;bottom:0;left:0;right:0;background:var(--card);border-top:1px solid var(--line);padding:10px 16px calc(10px + env(safe-area-inset-bottom,0px));display:flex;justify-content:center;gap:8px;align-items:center;flex-wrap:wrap}
+#clock{font:800 26px Cairo,sans-serif;font-variant-numeric:tabular-nums;min-width:72px;text-align:center;direction:ltr}
+svg{width:100%;height:60px;display:block}
+
+body{margin:0}[hidden]{display:none!important}
+select,input.txt{background:var(--bg);color:var(--fg);border:1px solid var(--line);border-radius:6px;padding:6px;width:100%}
+input.txt{text-align:right}
+.warn{color:#b4530a;font-size:13px;font-weight:600}
+.row{display:flex;gap:8px;flex-wrap:wrap;margin-top:8px}
+</style></head><body>
+<main>
+<h1>مدربي في الجيم</h1>
+<p class="mute" id="status">يعمل بدون إنترنت. بياناتك على هاتفك.</p>
+<nav><button id="tw">التمرين</button><button id="tp">تقدمي</button><button id="te">تعديل الجدول</button></nav>
+<section id="work"></section><section id="prog" hidden></section><section id="edit" hidden></section>
+</main>
+<div id="timer"><span id="clock">0:00</span><button data-t="60">60 ث</button><button data-t="90">90 ث</button><button data-t="150">150 ث</button><button data-t="0">إيقاف</button></div>
+<script>
+const P=[
+["دفع","صدر وكتف وتراي",[["bench","بنش برس بالبار","ضغط دمبل مستوي",4,6,10,150],["incline","ضغط دمبل مائل","ضغط بالقدمين مرفوعتين",3,8,12,90],["ohp","ضغط كتف بالدمبل","ضغط كتف بالبار",3,8,12,90],["lat","رفرفة جانبية","رفرفة جانبية بالكيبل",4,12,20,60],["pushdown","ترايسبس كيبل","ترايسبس دمبل فوق الرأس",3,10,15,60]]],
+["سحب","ظهر وباي",[["row","تجديف بالبار","تجديف دمبل بيد واحدة",4,6,10,150],["pulldown","سحب علوي","عقلة",3,8,12,90],["cablerow","سحب أرضي بالكيبل","تجديف دمبل على بنش مائل",3,10,12,90],["rear","رفرفة خلفية","فيس بول بالكيبل",3,12,20,60],["curl","باي بالبار","باي بالدمبل",3,8,12,60],["hammer","هامر كيرل","هامر بالحبل",2,10,15,60]]],
+["أرجل","فخذ وسمانة وبطن",[["squat","سكوات بالبار","جهاز ضغط الأرجل",4,6,10,150],["rdl","رفعة رومانية","رفعة رومانية بالدمبل",3,8,10,150],["lunge","طعنات بالدمبل","سكوات بلغاري",3,8,12,90],["legcurl","ثني الأرجل الخلفي","ثني نوردك",3,10,15,60],["calf","سمانة واقف","سمانة بالدمبل",4,10,20,60],["abs","بطن بالكيبل","رفع الأرجل معلقاً",3,10,15,60]]],
+["علوي","الجسم العلوي",[["inbar","بنش مائل بالبار","بنش مائل بالدمبل",4,8,10,150],["dbrow","تجديف دمبل","تجديف بالكيبل",4,8,12,90],["fly","تفتيح صدر","تفتيح بالكيبل",3,10,15,60],["pull2","سحب علوي قبضة ضيقة","عقلة قبضة عكسية",3,8,12,90],["lat2","رفرفة جانبية","سحب للذقن بالكيبل",3,12,20,60],["arms","باي وتراي متتاليين","بالكيبل",3,10,15,60]]],
+["سفلي","أرجل وخلفيات",[["dead","ديدلفت","هيب ثرست بالبار",3,5,8,150],["front","سكوات أمامي","سكوات كأس بالدمبل",3,8,12,90],["ext","مد الأرجل","صعود على صندوق بالدمبل",3,10,15,60],["legcurl2","ثني خلفي","رومانية بالدمبل",3,10,15,60],["calf2","سمانة جالس","سمانة على درجة",4,12,20,60],["plank","بلانك (بالثواني)","بلانك جانبي",3,30,60,60]]]];
+const $=s=>document.querySelector(s),el=(t,a={},...c)=>{const e=Object.assign(document.createElement(t),a);e.append(...c);return e};
+const iso=d=>d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0"),today=()=>iso(new Date());
+let data={};try{data=JSON.parse(localStorage.getItem("gym")||"{}")}catch(e){}
+const keep=()=>{try{localStorage.setItem("gym",JSON.stringify(data))}catch(e){$("#status").textContent="تعذر الحفظ على هذا الهاتف."}};
+const defaults=()=>P.map(d=>({name:d[0],desc:d[1],ex:d[2].map(([id,n,alt,sets,lo,hi,rest])=>({id,n,alt,sets,lo,hi,rest}))}));
+function init(){data.prefs=data.prefs||{};data.prefs.alt=data.prefs.alt||{};data.prefs.program=data.prefs.program||defaults();data.prefs.names=data.prefs.names||{};
+P.forEach(d=>d[2].forEach(x=>{data.prefs.names[x[0]]=x[1];data.prefs.names[x[0]+"_b"]=x[2]}));
+data.prefs.program.forEach(d=>d.ex.forEach(x=>{data.prefs.names[x.id]=x.n;if(x.alt)data.prefs.names[x.id+"_b"]=x.alt}))}
+init();
+const isAlt=x=>x.alt&&data.prefs.alt[x.id],key=x=>x.id+(isAlt(x)?"_b":""),nameOf=x=>isAlt(x)?x.alt:x.n;
+const sessions=()=>Object.keys(data).filter(i=>i!=="prefs"&&data[i]&&data[i].ex).sort().map(i=>data[i]);
+const done=a=>(a||[]).filter(s=>s&&+s.r>0);
+const history=k=>sessions().map(s=>({date:s.date,sets:done(s.ex[k])})).filter(h=>h.sets.length);
+const score=h=>Math.max(...h.sets.map(t=>+t.w>0?+t.w*(1+t.r/30):+t.r));
+function nextDay(){const ids=Object.keys(data).filter(i=>i!=="prefs"&&data[i].ex&&Object.values(data[i].ex).some(a=>done(a).length)).sort((a,b)=>(data[a].at||0)-(data[b].at||0));
+if(!ids.length)return 0;const last=ids.at(-1),d=+last.split("_")[1]||0;return (last.startsWith(today())?d:d+1)%data.prefs.program.length}
+let day=nextDay();
+function advice(x,h){if(!h.length)return["أول مرة: اختر وزناً مريحاً تصل به إلى "+x.lo+" عدات على الأقل.","tip"];
+const l=h.at(-1),w=Math.max(...l.sets.map(s=>+s.w||0));
+if(h.length>=4&&Math.max(...h.slice(-3).map(score))<=score(h.at(-4)))return["ثبات منذ 3 حصص: خفف الوزن 10% اليوم ثم عد للتدرج، وراجع نومك وأكلك.","warn"];
+if(l.sets.length>=x.sets&&l.sets.every(s=>+s.r>=x.hi))return[w?`أكملت أعلى العدات. جرّب ${w+2.5} كجم اليوم.`:"أكملت أعلى العدات. زد الصعوبة أو أضف وزناً.","tip"];
+if(l.sets.some(s=>+s.r<x.lo))return["بعض المجموعات أقل من المطلوب: خفف الوزن قليلاً.","warn"];
+return["نفس الوزن، وحاول زيادة عدة واحدة.","tip"]}
+let end=0,tick;
+function rest(t){clearInterval(tick);end=Date.now()+t*1000;const show=()=>{const s=Math.max(0,Math.ceil((end-Date.now())/1000));$("#clock").textContent=Math.floor(s/60)+":"+String(s%60).padStart(2,"0");if(!s){clearInterval(tick);if(t){$("#clock").textContent="ابدأ!";navigator.vibrate?.(400)}}};show();if(t)tick=setInterval(show,250)}
+document.querySelectorAll("[data-t]").forEach(b=>b.onclick=()=>rest(+b.dataset.t));
+const dayBar=(go)=>el("nav",{id:"days"},...data.prefs.program.map((p,i)=>el("button",{textContent:p.name,ariaPressed:String(i===day),onclick:()=>{day=i;go()}})));
+function work(){const d=data.prefs.program[day],id=today()+"_"+day;
+const out=[dayBar(work),el("h2",{textContent:d.desc}),el("p",{className:"mute",textContent:"سخّن أولاً، واترك عدة أو عدتين قبل الفشل. أوقف التمرين إذا شعرت بألم في مفصل."})];
+d.ex.forEach(x=>{const k=key(x),all=history(k).filter(h=>h.date<today()),past=all.at(-1),cur=data[id]?.ex?.[k]||[],[tip,cls]=advice(x,all);
+const head=el("div",{className:"head"},el("div",{},el("h3",{textContent:nameOf(x)}),el("p",{className:"mute",textContent:`${x.sets} مجموعات × ${x.lo}–${x.hi} · راحة ${x.rest} ث`})));
+if(x.alt)head.append(el("button",{textContent:"بديل",onclick:()=>{data.prefs.alt[x.id]=!data.prefs.alt[x.id];keep();work()}}));
+const box=el("article",{className:"ex"},head);
+if(past)box.append(el("p",{className:"mute",textContent:"آخر مرة: "+past.sets.map(s=>(s.w||0)+"كجم×"+s.r).join("، ")}));
+box.append(el("p",{className:cls,textContent:tip}));
+for(let j=0;j<x.sets;j++){const field=(f,ph)=>el("input",{id:k+f+j,type:"number",min:0,step:"any",inputMode:"decimal",placeholder:ph,ariaLabel:ph+" للمجموعة "+(j+1),value:cur[j]?.[f]??"",
+oninput:e=>{const s=data[id]||(data[id]={date:today(),ex:{}});const a=s.ex[k]||(s.ex[k]=[]);for(let m=0;m<=j;m++)a[m]=a[m]||{w:"",r:""};a[j][f]=e.target.value;s.at=Date.now();keep()},
+onchange:e=>{if(f==="r"&&+e.target.value>0)rest(x.rest)}});
+box.append(el("div",{className:"set"},el("span",{className:"mute",textContent:"مج "+(j+1)}),field("w","الوزن كجم"),field("r","العدات")))}
+out.push(box)});
+if(!d.ex.length)out.push(el("p",{textContent:"لا توجد تمارين في هذا اليوم. أضف من تعديل الجدول."}));
+$("#work").replaceChildren(...out)}
+function progress(){const n=new Date(),cur=iso(n).slice(0,7),prv=iso(new Date(n.getFullYear(),n.getMonth()-1,1)).slice(0,7);
+const inM=m=>sessions().filter(s=>s.date.startsWith(m)&&Object.values(s.ex).some(a=>done(a).length));
+const vol=l=>l.reduce((t,s)=>t+Object.values(s.ex).flatMap(done).reduce((a,x)=>a+(+x.w||0)*x.r,0),0);
+const a=inM(cur),b=inM(prv);
+const out=[el("h2",{textContent:"هذا الشهر مقابل الماضي"}),el("article",{className:"ex"},el("p",{textContent:`أيام التمرين: ${a.length} (الماضي ${b.length})`}),el("p",{textContent:`مجموع الأوزان المرفوعة: ${Math.round(vol(a))} كجم (الماضي ${Math.round(vol(b))})`}),el("p",{className:"mute",textContent:"الشهر الحالي لم يكتمل بعد، فقارن المجموع مع مراعاة ذلك."}))];
+let any=false;
+for(const [k,nm] of Object.entries(data.prefs.names)){const h=history(k);if(!h.length)continue;any=true;
+const best=m=>{const l=h.filter(s=>s.date.startsWith(m));return l.length?Math.max(...l.map(score)):0},c=best(cur),p=best(prv);
+let t="لا توجد بيانات للشهرين معاً بعد.",cls="mute";
+if(c&&p){const df=(c-p)/p*100;t=`${df>=0?"تحسن":"تراجع"} ${Math.abs(df).toFixed(1)}% عن الشهر الماضي`;cls=df>=0?"tip":"warn"}
+out.push(el("article",{className:"ex"},el("h3",{textContent:nm}),el("p",{className:cls,textContent:t}),el("p",{className:"mute",textContent:`${h.length} حصة · أفضل مجموعة أخيرة: ${h.at(-1).sets.map(s=>(s.w||0)+"×"+s.r).join("، ")}`})))}
+if(!any)out.push(el("p",{textContent:"سجّل أول تمرين وسيظهر تقدمك هنا."}));
+$("#prog").replaceChildren(...out)}
+function edit(){const d=data.prefs.program[day];
+const out=[dayBar(edit),el("h2",{textContent:d.desc})];
+d.ex.forEach((x,i)=>out.push(el("article",{className:"ex head"},el("h3",{textContent:nameOf(x)}),el("button",{textContent:"حذف",onclick:e=>{const b=e.target;if(b.textContent==="حذف"){b.textContent="تأكيد الحذف";return}d.ex.splice(i,1);keep();edit()}}))));
+const inp=(ph,v,t="number")=>el("input",{className:"txt",type:t,placeholder:ph,ariaLabel:ph,value:v,min:1});
+const nm=inp("اسم التمرين أو الجهاز","","text"),al=inp("البديل (اختياري)","","text"),s=inp("المجموعات",3),lo=inp("أقل عدات",8),hi=inp("أعلى عدات",12),r=inp("الراحة بالثواني",90);
+const lab=(t,i)=>el("label",{className:"mute"},t,i),msg=el("p",{className:"warn"});
+out.push(el("article",{className:"ex"},el("h3",{textContent:"إضافة تمرين"}),nm,al,lab("المجموعات",s),lab("أقل عدات",lo),lab("أعلى عدات",hi),lab("الراحة (ث)",r),msg,el("div",{className:"row"},el("button",{textContent:"إضافة",onclick:()=>{
+if(!nm.value.trim()||!(+s.value>=1&&+s.value<=10&&+lo.value>=1&&+hi.value>=+lo.value)){msg.textContent="اكتب الاسم وأرقاماً صحيحة (المجموعات من 1 إلى 10).";return}
+d.ex.push({id:"c"+Date.now(),n:nm.value.trim(),alt:al.value.trim(),sets:Math.floor(+s.value),lo:+lo.value,hi:+hi.value,rest:+r.value||90});init();keep();edit()}}))));
+const file=el("input",{type:"file",accept:".json,application/json",hidden:true,onchange:async e=>{try{const o=JSON.parse(await e.target.files[0].text());if(!o||typeof o!=="object"||Array.isArray(o))throw 0;Object.assign(data,o);init();keep();day=nextDay();tab("work");$("#status").textContent="تمت استعادة النسخة."}catch(x){$("#status").textContent="الملف غير صالح."}}});
+out.push(el("h2",{textContent:"نسخة احتياطية"}),el("div",{className:"row"},el("button",{textContent:"حفظ نسخة",onclick:()=>{const a=el("a",{href:URL.createObjectURL(new Blob([JSON.stringify(data)],{type:"application/json"})),download:"gym-backup-"+today()+".json"});document.body.append(a);a.click();a.remove()}}),el("button",{textContent:"استعادة نسخة",onclick:()=>file.click()}),file));
+$("#edit").replaceChildren(...out)}
+const tabs={work:["#tw",work],prog:["#tp",progress],edit:["#te",edit]};
+function tab(n){for(const [k,[b,f]] of Object.entries(tabs)){$("#"+k).hidden=k!==n;$(b).ariaPressed=String(k===n)}tabs[n][1]()}
+for(const [k,[b]] of Object.entries(tabs))$(b).onclick=()=>tab(k);
+tab("work");
+navigator.serviceWorker?.register("sw.js").catch(()=>{});
+navigator.storage?.persist?.();
+</script>
+</body></html>
